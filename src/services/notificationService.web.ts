@@ -5,6 +5,7 @@ import {
   normalizeNotificationSettings,
   type NotificationSettings,
 } from './notificationSettings';
+import { PRAYER_NAMES, type PrayerName } from '../models/PrayerRecord';
 
 export type { NotificationSettings } from './notificationSettings';
 
@@ -31,14 +32,16 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 let dailyTimeout: number | null = null;
 let weeklyTimeout: number | null = null;
 let monthlyTimeout: number | null = null;
+const prayerTimeouts: Partial<Record<PrayerName, number>> = {};
 
 function clearAllTimeouts() {
-  [dailyTimeout, weeklyTimeout, monthlyTimeout].forEach((t) => {
+  [dailyTimeout, weeklyTimeout, monthlyTimeout, ...Object.values(prayerTimeouts)].forEach((t) => {
     if (t !== null) window.clearTimeout(t);
   });
   dailyTimeout = null;
   weeklyTimeout = null;
   monthlyTimeout = null;
+  PRAYER_NAMES.forEach((prayer) => { delete prayerTimeouts[prayer]; });
 }
 
 function getNextDelayMs(time: string): number {
@@ -93,6 +96,19 @@ async function showReminder(registration: ServiceWorkerRegistration) {
   }
 }
 
+async function showPrayerReminder(registration: ServiceWorkerRegistration, prayer: PrayerName) {
+  try {
+    await registration.showNotification(`${prayer} reminder`, {
+      body: `If you’ve prayed, log ${prayer} in TrackMySalah.`,
+      icon: '/android-chrome-192x192.png',
+      badge: '/android-chrome-192x192.png',
+      tag: `prayer-reminder-${prayer.toLowerCase()}`,
+    });
+  } catch (error) {
+    console.error(`${prayer} reminder failed:`, error);
+  }
+}
+
 async function showSummaryNotification(
   registration: ServiceWorkerRegistration,
   period: 'weekly' | 'monthly',
@@ -137,6 +153,18 @@ export async function applyNotificationScheduler(settings: NotificationSettings)
     };
     scheduleDaily();
   }
+
+  PRAYER_NAMES.forEach((prayer) => {
+    const reminder = settings.prayerReminders[prayer];
+    if (!reminder.enabled || !/^\d{2}:\d{2}$/.test(reminder.time)) return;
+    const schedulePrayer = () => {
+      prayerTimeouts[prayer] = window.setTimeout(async () => {
+        await showPrayerReminder(registration, prayer);
+        schedulePrayer();
+      }, getNextDelayMs(reminder.time));
+    };
+    schedulePrayer();
+  });
 
   // Weekly summary (Friday)
   if (settings.weeklySummaryEnabled) {

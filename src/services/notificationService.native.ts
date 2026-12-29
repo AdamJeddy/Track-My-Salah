@@ -1,5 +1,6 @@
 import { LocalNotifications, type ScheduleOptions } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
+import type { PrayerName } from '../models/PrayerRecord';
 import localforage from 'localforage';
 import { getAllRecords } from './localStorageService';
 import { buildNotificationInsight } from '../utils/notificationInsights';
@@ -14,6 +15,14 @@ const SETTINGS_KEY = 'notification_settings';
 const DAILY_ID = 1;
 const WEEKLY_ID = 2;
 const MONTHLY_ID = 3;
+const PRAYER_NOTIFICATION_IDS = [10, 11, 12, 13, 14] as const;
+const PRAYER_REMINDER_ID: Record<PrayerName, number> = {
+  Fajr: PRAYER_NOTIFICATION_IDS[0],
+  Dhuhr: PRAYER_NOTIFICATION_IDS[1],
+  Asr: PRAYER_NOTIFICATION_IDS[2],
+  Maghrib: PRAYER_NOTIFICATION_IDS[3],
+  Isha: PRAYER_NOTIFICATION_IDS[4],
+};
 
 export async function getNotificationSettings(): Promise<NotificationSettings> {
   const stored = await localforage.getItem<Partial<NotificationSettings>>(SETTINGS_KEY);
@@ -66,7 +75,7 @@ async function buildSummaryBody(period: 'weekly' | 'monthly'): Promise<string | 
 export async function applyNotificationScheduler(settings: NotificationSettings): Promise<void> {
   // Cancel all existing scheduled notifications
   await LocalNotifications.cancel({
-    notifications: [{ id: DAILY_ID }, { id: WEEKLY_ID }, { id: MONTHLY_ID }],
+    notifications: [DAILY_ID, WEEKLY_ID, MONTHLY_ID, ...PRAYER_NOTIFICATION_IDS].map((id) => ({ id })),
   });
 
   if (!Capacitor.isNativePlatform()) return;
@@ -94,6 +103,19 @@ export async function applyNotificationScheduler(settings: NotificationSettings)
       smallIcon: 'ic_stat_icon_notification',
     });
   }
+
+  Object.entries(settings.prayerReminders).forEach(([prayer, reminder]) => {
+    if (!reminder.enabled || !/^\d{2}:\d{2}$/.test(reminder.time)) return;
+    const [prayerHour, prayerMinute] = reminder.time.split(':').map(Number);
+    notifications.push({
+      id: PRAYER_REMINDER_ID[prayer as keyof typeof PRAYER_REMINDER_ID],
+      title: `${prayer} reminder`,
+      body: `If you’ve prayed, log ${prayer} in TrackMySalah.`,
+      schedule: { on: { hour: prayerHour ?? 21, minute: prayerMinute ?? 0 }, allowWhileIdle: true },
+      sound: undefined,
+      smallIcon: 'ic_stat_icon_notification',
+    });
+  });
 
   // Weekly summary (Friday)
   if (settings.weeklySummaryEnabled) {

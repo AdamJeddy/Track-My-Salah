@@ -1,9 +1,14 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { PrayerRecord } from '../models/PrayerRecord';
-import { getAllRecords, getRecordsByDate, getGenderPreference, saveRecord } from '../services/localStorageService';
+import { PrayerName, PrayerRecord } from '../models/PrayerRecord';
+import {
+  getAllRecords,
+  getRecordsByDate,
+  getGenderPreference,
+  saveRecord,
+} from '../services/localStorageService';
 import { getCurrentGregorianYear, getCurrentHijriYear, getCurrentHijriMonth } from '../utils/dateUtils';
-import { getTimelineDays, getMissingPrayerNames, getFirstRecordDate } from '../utils/statsUtils';
+import { getTimelineDays, getMissingPrayerNames } from '../utils/statsUtils';
 import { getTodayGregorian } from '../utils/dateUtils';
 import {
   StatisticsCard,
@@ -13,6 +18,7 @@ import {
   CalendarToggle,
   InsightsCard,
   MissedPrayerSummary,
+  QadaTracker,
 } from '../components/Stats';
 import momentHijri from 'moment-hijri';
 
@@ -43,7 +49,6 @@ export function StatsPage() {
   const missedGroups = useMemo(() => {
     const explicitMissedByDate = new Map<string, string[]>();
     const today = getTodayGregorian();
-    const firstRecordDate = getFirstRecordDate(records);
 
     records.forEach((record) => {
       if (record.status === 'Missed') {
@@ -54,9 +59,8 @@ export function StatsPage() {
     });
 
     return timelineDays
-      .filter((day) => (day.missed > 0 || day.unrecorded > 0))
-      .filter((day) => day.date !== today || day.missed > 0) // Show today only if it has explicit missed prayers (not just unrecorded)
-      .filter((day) => day.date !== firstRecordDate) // Exclude first record (shown in stats card)
+      .filter((day) => explicitMissedByDate.has(day.date) || day.unrecorded > 0)
+      .filter((day) => day.date !== today || explicitMissedByDate.has(day.date)) // Show today only if it has explicit missed prayers, not just unrecorded slots.
       .map((day) => ({
         gregorian: day.date,
         hijri: day.hijriDate,
@@ -71,7 +75,10 @@ export function StatsPage() {
   const loadRecords = useCallback(async () => {
     setLoading(true);
     try {
-      const [allRecords, savedGender] = await Promise.all([getAllRecords(), getGenderPreference()]);
+      const [allRecords, savedGender] = await Promise.all([
+        getAllRecords(),
+        getGenderPreference(),
+      ]);
       setRecords(allRecords);
       setGender(savedGender);
     } catch (error) {
@@ -103,13 +110,16 @@ export function StatsPage() {
   }, [loadRecords]);
 
   useEffect(() => {
-    if (loading || new URLSearchParams(location.search).get('view') !== 'calendar') return;
+    const calendarRequested = new URLSearchParams(location.search).get('view') === 'calendar';
+    const qadaRequested = location.hash === '#qada-tracker';
+    if (loading || (!calendarRequested && !qadaRequested)) return;
 
     const frame = window.requestAnimationFrame(() => {
-      document.getElementById('calendar')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById(qadaRequested ? 'qada-tracker' : 'calendar')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [loading, location.search]);
+  }, [loading, location.search, location.hash]);
 
   // Handle day click
   const handleDayClick = async (date: string) => {
@@ -135,6 +145,11 @@ export function StatsPage() {
 
   const handleOpenDayInTracker = (date: string) => {
     navigate('/tracker', { state: { selectedDate: date } });
+  };
+
+  const handleMarkAsQada = async (missedDate: string, prayer: PrayerName) => {
+    await saveRecord(missedDate, prayer, 'Qada');
+    setRecords(await getAllRecords());
   };
 
   // Filter records for selected year
@@ -264,6 +279,11 @@ export function StatsPage() {
           />
         )}
         </section>
+
+        <QadaTracker
+          missedRecords={records.filter((record) => record.status === 'Missed')}
+          onMarkAsQada={handleMarkAsQada}
+        />
       </div>
     </div>
   );
