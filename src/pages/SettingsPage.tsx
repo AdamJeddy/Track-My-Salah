@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { PRAYER_NAMES, type PrayerName } from '../models/PrayerRecord';
 import { useTheme } from '../context/ThemeContext';
 import {
   getAllRecords,
@@ -144,6 +145,42 @@ export function SettingsPage() {
     }
   };
 
+  const handlePrayerReminderChange = async (
+    prayer: PrayerName,
+    changes: Partial<NotificationSettings['prayerReminders'][PrayerName]>,
+  ) => {
+    setNotificationLoading(true);
+    setMessage(null);
+    try {
+      if (changes.enabled && !notificationSettings.prayerReminders[prayer].time) {
+        setMessage({ type: 'error', text: `Choose a time for ${prayer} first.` });
+        return;
+      }
+      if (changes.enabled && !notificationSettings.prayerReminders[prayer].enabled
+        && !(await requestNotificationAccess())) return;
+      const nextSettings: NotificationSettings = {
+        ...notificationSettings,
+        prayerReminders: {
+          ...notificationSettings.prayerReminders,
+          [prayer]: { ...notificationSettings.prayerReminders[prayer], ...changes },
+        },
+      };
+      await updateNotificationSettings(nextSettings);
+      setNotificationSettings(nextSettings);
+      setMessage({
+        type: 'success',
+        text: changes.enabled === undefined
+          ? `${prayer} reminder time updated.`
+          : `${prayer} reminder ${changes.enabled ? 'enabled' : 'disabled'}.`,
+      });
+    } catch (error) {
+      console.error(`Failed to update ${prayer} reminder:`, error);
+      setMessage({ type: 'error', text: `Could not update ${prayer} reminder.` });
+    } finally {
+      setNotificationLoading(false);
+    }
+  };
+
   const handleWeeklySummaryToggle = async (enabled: boolean) => {
     setNotificationLoading(true);
     setMessage(null);
@@ -254,7 +291,7 @@ export function SettingsPage() {
   const handleClearData = async () => {
     try {
       await clearAllRecords();
-      setMessage({ type: 'success', text: 'All data cleared' });
+      setMessage({ type: 'success', text: 'Prayer and make-up records cleared' });
       setShowClearConfirm(false);
     } catch (error) {
       console.error('Clear failed:', error);
@@ -378,7 +415,7 @@ export function SettingsPage() {
             <div className="flex items-center gap-3 mb-3">
               <BellRing className="w-5 h-5 text-primary-600 dark:text-primary-400" />
               <div>
-                <p className="font-medium text-gray-900 dark:text-white">Daily reminder</p>
+                <p className="font-medium text-gray-900 dark:text-white">Daily check-in reminder</p>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
                   Get a daily nudge to log your prayers
                 </p>
@@ -414,6 +451,47 @@ export function SettingsPage() {
                   className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white disabled:opacity-50"
                 />
               </div>
+            </div>
+
+            <div className="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+              <div>
+                <h3 className="font-medium text-gray-900 dark:text-white">Prayer reminders</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400">Choose a reminder time for each prayer. Times are set manually and do not adjust by location.</p>
+              </div>
+              {PRAYER_NAMES.map((prayer) => {
+                const reminder = notificationSettings.prayerReminders[prayer];
+                return (
+                  <div key={prayer} className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 p-3 dark:bg-gray-700/40">
+                    <div className="min-w-0">
+                      <label htmlFor={`reminder-${prayer}`} className="text-sm font-medium text-gray-900 dark:text-white">{prayer}</label>
+                      <div className="mt-1 flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+                        <input
+                          id={`reminder-${prayer}`}
+                          type="time"
+                          value={reminder.time}
+                          onChange={(event) => void handlePrayerReminderChange(prayer, { time: event.target.value })}
+                          disabled={!notificationsSupported || notificationLoading}
+                          className="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white disabled:opacity-50"
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={reminder.enabled}
+                      aria-label={`${prayer} reminder`}
+                      onClick={() => void handlePrayerReminderChange(prayer, { enabled: !reminder.enabled })}
+                      disabled={!notificationsSupported || notificationLoading}
+                      className={`relative h-6 w-11 shrink-0 rounded-full p-1 transition-colors ${
+                        reminder.enabled ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'
+                      } disabled:opacity-50`}
+                    >
+                      <span className={`block h-4 w-4 rounded-full bg-white transition-transform ${reminder.enabled ? 'translate-x-5' : ''}`} />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Weekly summary toggle */}
@@ -467,7 +545,7 @@ export function SettingsPage() {
             <p className="text-xs text-gray-500 dark:text-gray-400">
               {notificationsPlatform === 'native'
                 ? 'On Android, reminders use the native local notification system.'
-                : 'On web, reminders can only fire while the app is open due to platform limits. Keep the tab or PWA open to receive the daily notification.'}
+                : 'On web, reminders can only fire while the app is open. Keep the tab or PWA open to receive daily and prayer reminders.'}
             </p>
           </div>
         </div>
@@ -540,9 +618,9 @@ export function SettingsPage() {
           >
             <Trash2 className="w-5 h-5" />
             <div className="text-left">
-              <p className="font-medium">Clear All Data</p>
+              <p className="font-medium">Clear Prayer Records</p>
               <p className="text-sm opacity-70">
-                Permanently delete all records
+                Permanently delete prayer history and make-up records
               </p>
             </div>
           </button>
@@ -603,12 +681,12 @@ export function SettingsPage() {
                 <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                Clear All Data?
+                Clear Prayer Records?
               </h3>
             </div>
             
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
-              This will permanently delete all your prayer records. This action cannot be undone.
+              This will permanently delete your prayer history and make-up records. Your app preferences will remain. This action cannot be undone.
               Consider exporting your data first.
             </p>
             

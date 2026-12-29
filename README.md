@@ -12,10 +12,11 @@ The project is shipped as:
 - Track five daily prayers with status logging
 - Gregorian and Hijri date support
 - Strict on-time streaks, rolling rates, and private progress insights
+- Make-up prayer tracking that changes a missed prayer to Qada when you mark it made up
 - Monthly and yearly statistics with heatmap views
 - Local-only storage (privacy-first)
 - Offline support via service worker (web) and embedded assets (native)
-- Daily reminders plus optional weekly and monthly insight notifications
+- Daily check-in and individually timed prayer reminders, plus optional weekly and monthly insights
 - CSV export/import with a local latest-backup indicator
 - Arabic prayer-name labels and reduced-motion support
 - Gentle next-prayer guidance after a streak break

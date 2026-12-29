@@ -60,12 +60,20 @@ export function MissedPrayerSummary({ groups }: MissedPrayerSummaryProps) {
         </>
       )}
 
-      <a
-        href="/stats?view=calendar#calendar"
-        className="inline-flex min-h-11 items-center justify-center rounded-lg border border-primary-200 dark:border-primary-700 px-3 py-2 text-sm font-semibold text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-      >
-        View in calendar
-      </a>
+      <div className="flex flex-wrap gap-2">
+        <a
+          href="/stats?view=calendar#calendar"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-primary-200 px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-primary-700 dark:text-primary-300 dark:hover:bg-primary-900/30"
+        >
+          View in calendar
+        </a>
+        <a
+          href="/stats#qada-tracker"
+          className="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+        >
+          Make-up tracker
+        </a>
+      </div>
     </section>
   );
 }

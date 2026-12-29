@@ -4,17 +4,18 @@ import { MemoryRouter } from 'react-router-dom';
 import { OnboardingPage } from './OnboardingPage';
 
 describe('first-week onboarding', () => {
-  it('explains statuses, strict streaks, and local backups before setup', () => {
+  it('keeps first-run help available without blocking tracker access', () => {
     const markup = renderToStaticMarkup(
       <MemoryRouter>
         <OnboardingPage />
       </MemoryRouter>,
     );
 
-    expect(markup).toContain('Your first week');
+    expect(markup).toContain('How tracking works');
+    expect(markup).toContain('A few helpful details');
     expect(markup).toContain('Prayed or Jamah');
     expect(markup).toContain('Strict on-time streaks');
     expect(markup).toContain('Keep a local backup');
-    expect(markup).toContain('You can change this later in Settings.');
+    expect(markup).toContain('Get Started');
   });
 });
