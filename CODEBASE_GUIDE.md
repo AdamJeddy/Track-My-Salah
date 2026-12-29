@@ -54,8 +54,8 @@ Key characteristics:
 ### Pages
 
 - `src/pages/OnboardingPage.tsx`
-  - First-run flow with a three-step first-week guide covering prayer statuses, strict on-time streaks, and local backups.
-  - Collects gender.
+  - First-run flow leads directly to the tracker, with optional expandable guidance covering prayer statuses, strict on-time streaks, and local backups.
+  - Gender preference is not required during onboarding; it can be set later in Settings and only changes which status options appear.
   - Can import generated sample data for demo/testing.
 
 - `src/pages/TrackerPage.tsx`
@@ -68,6 +68,7 @@ Key characteristics:
     - streaks
     - consistency
     - a compact missed-prayer review with an in-page calendar route for full date details
+    - a make-up tracker at the end of the page that changes explicitly missed prayers to Qada when marked made up
     - monthly calendar status
     - yearly heatmap status
 
@@ -183,7 +184,7 @@ Browser-only `localStorage` keys:
 - Saving a prayer overwrites the single record for that date and prayer.
 - `hijri_date` is recomputed when saving a record.
 - CSV import writes records directly by date/prayer key.
-- Clearing data removes only prayer record keys, not theme or onboarding preferences.
+- Clearing data removes prayer records, not theme or onboarding preferences.
 - Saving, importing, deleting, and clearing records refreshes the Android widget after persistence. Widget failures do not roll back saved records.
 
 ## Page Behavior Details
@@ -211,7 +212,7 @@ Behavior worth knowing:
 
 ### Stats page
 
-`StatsPage.tsx` derives everything from `getAllRecords()`.
+`StatsPage.tsx` derives all prayer and make-up tracking state from `getAllRecords()`.
 
 Important implications:
 
@@ -263,6 +264,7 @@ Notifications are intentionally split by platform.
 - Requests browser notification permission.
 - Uses `navigator.serviceWorker.ready`.
 - Schedules reminders with `setTimeout`, then reschedules after firing.
+- Schedules each enabled prayer reminder with its own timeout while the app is open.
 - Builds weekly and monthly insight text when each summary fires.
 
 Practical limitation:
@@ -275,7 +277,7 @@ Practical limitation:
 
 - Uses `@capacitor/local-notifications`.
 - Cancels the existing scheduled notification before reapplying settings.
-- Schedules a daily local notification at the chosen hour/minute.
+- Schedules a daily check-in notification and individually configured prayer reminders.
 - Schedules opt-in weekly and monthly insight notifications with on-time rate, strongest prayer, and period-over-period direction.
 
 Native notification bodies are generated when the schedule is applied (app startup or a notification-setting change). The Stats screen always calculates from the latest records.
