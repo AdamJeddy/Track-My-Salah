@@ -3,6 +3,7 @@ package app.trackmysalah;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowInsetsController;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -10,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PrayerWidgetPlugin.class);
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
     }
 
     @Override
